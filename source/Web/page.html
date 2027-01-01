@@ -66,6 +66,7 @@
 const $ = id => document.getElementById(id);
 let status = null;
 let preview = null;
+let armed = false;
 
 function storedKey() {
   for (const read of [
@@ -177,6 +178,7 @@ function showPreview() {
     element("p", updates.length + " entries will change, " + (preview.items.length - updates.length) + " stay as they are."),
     table,
     details(preview.unlinked.length + " watched episodes have no AniList link and are not sent", preview.unlinked));
+  armed = false;
   $("send").hidden = updates.length === 0;
   $("send").textContent = (status.dryRun ? "Dry run " : "Send ") + updates.length + " entries";
 }
@@ -238,8 +240,14 @@ $("preview").onclick = run(async () => {
     $("preview").disabled = false;
   }
 });
+// A second click instead of confirm(): some embedded browsers answer every dialog with "cancel".
 $("send").onclick = run(async () => {
-  if (!status.dryRun && !confirm("Send these changes to AniList? There is no undo.")) return;
+  if (!status.dryRun && !armed) {
+    armed = true;
+    $("send").textContent = "Click again to send. There is no undo.";
+    return;
+  }
+  armed = false;
   await api("history/send", { previewId: preview.id });
   $("send").hidden = true;
   await follow();
