@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <Version>0.2.0</Version>
     <Authors>72656E616E</Authors>
     <RepositoryUrl>https://github.com/72656E616E/shoko-anilist-sync</RepositoryUrl>
