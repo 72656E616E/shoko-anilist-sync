@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AniList Sync</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 60rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  fieldset { margin: 0 0 1rem; padding: 1rem; border: 1px solid #8886; border-radius: 8px; }
+  input[type=text], input[type=password] { width: 100%; max-width: 30rem; padding: .35rem; box-sizing: border-box; }
+  button { padding: .4rem .9rem; margin: .25rem .25rem .25rem 0; }
+  code { overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  td, th { text-align: left; vertical-align: top; padding: .3rem; border-bottom: 1px solid #8884; }
+  .error { color: #d33; }
+  .update { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>AniList Sync</h1>
+<p id="message" role="status"></p>
+
+<fieldset id="key" hidden>
+  <legend>Shoko sign-in</legend>
+  <p>Sign in to the Shoko Web UI in this browser (tick "remember me"), then reload. Or paste a Shoko API key of an administrator:</p>
+  <input type="password" id="apikey" autocomplete="off">
+  <button id="useKey">Use key</button>
+</fieldset>
+
+<div id="app" hidden>
+  <fieldset>
+    <legend>1. AniList API client</legend>
+    <p>Create a client at <a href="https://anilist.co/settings/developer" target="_blank" rel="noopener">anilist.co/settings/developer</a> with this redirect URL:<br><code id="redirect"></code></p>
+    <p><label>Client ID<br><input type="text" id="clientId" autocomplete="off"></label></p>
+    <p><label>Client secret<br><input type="password" id="clientSecret" autocomplete="new-password"></label></p>
+    <button id="saveClient">Save</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. Account</legend>
+    <p id="account"></p>
+    <button id="connect">Connect AniList</button>
+    <button id="disconnect">Disconnect</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. Options</legend>
+    <p><label><input type="checkbox" id="dryRun"> Dry run: only log what would be sent</label></p>
+    <p><label><input type="checkbox" id="liveSync"> Live sync: send new watches</label></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. History</legend>
+    <button id="preview">Preview past watches</button>
+    <button id="send" hidden></button>
+    <div id="job"></div>
+    <div id="items"></div>
+  </fieldset>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let status = null;
+let preview = null;
+
+function storedKey() {
+  for (const read of [
+    () => JSON.parse(sessionStorage.getItem("state")).apiSession.apikey,
+    () => JSON.parse(localStorage.getItem("apiSession")).apikey,
+    () => sessionStorage.getItem("anilistSyncKey"),
+  ]) {
+    try { const key = read(); if (key) return key; } catch { }
+  }
+  return "";
+}
+
+function say(text, isError) {
+  $("message").textContent = text || "";
+  $("message").className = isError ? "error" : "";
+}
+
+async function api(path, body) {
+  const response = await fetch("/api/plugin/anilist-sync/" + path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { apikey: storedKey(), "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.status === 401 || response.status === 403) {
+    $("key").hidden = false;
+    $("app").hidden = true;
+    throw new Error("Shoko did not accept the sign-in.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || "The server answered " + response.status + ".");
+  return data;
+}
+
+// Every button and box goes through here, so that no error is lost.
+function run(action) {
+  return async () => {
+    say("");
+    try { await action(); } catch (error) { say(error.message, true); }
+  };
+}
+
+function show(data) {
+  status = data;
+  $("key").hidden = true;
+  $("app").hidden = false;
+  $("clientId").value = data.clientId;
+  $("clientSecret").value = "";
+  $("clientSecret").placeholder = data.hasClientSecret ? "saved (leave empty to keep it)" : "";
+  $("dryRun").checked = data.dryRun;
+  $("liveSync").checked = data.liveSync;
+  $("account").textContent = data.connected
+    ? "Connected as " + data.aniListUserName + ". Watches of the Shoko user " + data.shokoUserName + " are sent."
+    : "Not connected.";
+  $("disconnect").hidden = !data.connected;
+  $("preview").disabled = !data.connected;
+  if (!data.aniListLinksAvailable) say("Shoko's AniList plugin is not loaded, so there are no AniList links.", true);
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function details(summary, lines) {
+  const node = element("details");
+  node.append(element("summary", summary));
+  const list = element("ul");
+  for (const line of lines) list.append(element("li", line));
+  node.append(list);
+  return node;
+}
+
+function change(item) {
+  const before = (item.currentStatus || "not on the list") + ", " + item.currentProgress;
+  return item.action === "update" ? before + " → " + item.newStatus + ", " + item.newProgress : before + " — " + item.reason;
+}
+
+function showPreview() {
+  const updates = preview.items.filter(i => i.action === "update");
+  const table = element("table");
+  const head = element("tr");
+  for (const title of ["AniList entry", "Change", "Watched in Shoko"]) head.append(element("th", title));
+  table.append(head);
+  for (const item of [...updates, ...preview.items.filter(i => i.action !== "update")]) {
+    const row = element("tr", undefined, item.action);
+    const link = element("a", item.title + " (" + item.aniListId + ")");
+    link.href = "https://anilist.co/anime/" + Number(item.aniListId);
+    link.target = "_blank";
+    link.rel = "noopener";
+    const name = element("td");
+    name.append(link);
+    const watched = element("td");
+    watched.append(details(item.episodes.length + " episode(s)", item.episodes));
+    row.append(name, element("td", change(item)), watched);
+    table.append(row);
+  }
+  $("items").replaceChildren(
+    element("p", updates.length + " entries will change, " + (preview.items.length - updates.length) + " stay as they are."),
+    table,
+    details(preview.unlinked.length + " watched episodes have no AniList link and are not sent", preview.unlinked));
+  $("send").hidden = updates.length === 0;
+  $("send").textContent = (status.dryRun ? "Dry run " : "Send ") + updates.length + " entries";
+}
+
+async function follow() {
+  const job = await api("history/job");
+  if (!job) return;
+  const count = outcome => job.results.filter(r => r.outcome === outcome).length;
+  $("job").replaceChildren(
+    element("p", (job.running ? "Working: " : "Done: ") + job.results.length + " of " + job.total
+      + (job.dryRun ? " (dry run, nothing was sent)" : " (" + count("sent") + " sent, " + count("failed") + " failed, " + count("skipped") + " skipped)")),
+    ...(job.error ? [element("p", job.error, "error")] : []),
+    details("Results", job.results.map(r => r.item.title + ": " + r.outcome + " (" + change(r.item) + ")" + (r.error ? " " + r.error : ""))));
+  if (job.running) setTimeout(run(follow), 3000);
+}
+
+const saveOptions = async () => {
+  show(await api("settings", { dryRun: $("dryRun").checked, liveSync: $("liveSync").checked }));
+  if (preview) showPreview();
+};
+
+$("redirect").textContent = location.origin + "/plugin/anilist-sync/oauth/callback";
+$("useKey").onclick = run(async () => {
+  sessionStorage.setItem("anilistSyncKey", $("apikey").value.trim());
+  $("apikey").value = "";
+  show(await api("status"));
+});
+$("saveClient").onclick = run(async () => {
+  show(await api("settings", { clientId: $("clientId").value, clientSecret: $("clientSecret").value }));
+  say("Saved.");
+});
+$("connect").onclick = run(async () => { location.href = (await api("connect", { origin: location.origin })).url; });
+$("disconnect").onclick = run(async () => { show(await api("disconnect", {})); });
+$("dryRun").onchange = run(saveOptions);
+$("liveSync").onchange = run(saveOptions);
+$("preview").onclick = run(async () => {
+  $("preview").disabled = true;
+  say("Reading Shoko and AniList. This can take a while.");
+  try {
+    preview = await api("history/preview", {});
+    showPreview();
+    say("");
+  } finally {
+    $("preview").disabled = false;
+  }
+});
+$("send").onclick = run(async () => {
+  if (!status.dryRun && !confirm("Send these changes to AniList? There is no undo.")) return;
+  await api("history/send", { previewId: preview.id });
+  $("send").hidden = true;
+  await follow();
+});
+
+run(async () => { show(await api("status")); await follow(); })();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests -c Release
+      - run: dotnet tool restore
+      # The same packaging a release does, so that it cannot break unnoticed.
+      - working-directory: source
+        run: dotnet shoko-build -c Release --output "$GITHUB_WORKSPACE/dist/anilist-sync.zip" --url https://example.invalid/anilist-sync.zip
+      - run: unzip -l dist/anilist-sync.zip
+      - name: Check the page's script
+        run: |
+          sed -n '/^<script>$/,/^<\/script>$/p' source/Web/page.html | sed '1d;$d' > /tmp/page.js
+          node --check /tmp/page.js

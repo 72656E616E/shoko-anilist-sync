@@ -1,0 +1,57 @@
+name: Release
+
+# Push a tag such as v0.1.0 that matches <Version> in the project.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Check the version matches the tag
+        run: |
+          VERSION=$(dotnet msbuild source/Shoko.Plugin.AnilistSync.csproj -getProperty:Version -nologo)
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, project $VERSION" >&2; exit 1; }
+      - run: dotnet test tests -c Release
+      # The published manifest lives on its own branch; the one on main is the template.
+      - name: Fetch the published manifest
+        run: |
+          if git ls-remote --exit-code origin refs/heads/metadata; then
+            git fetch origin +refs/heads/metadata:refs/remotes/origin/metadata
+            git show origin/metadata:manifest.json > manifest.json
+          fi
+      - run: dotnet tool restore
+      - working-directory: source
+        run: >-
+          dotnet shoko-build -c Release --channel Stable --tag "$GITHUB_REF_NAME"
+          --manifest "$GITHUB_WORKSPACE/manifest.json"
+          --output "$GITHUB_WORKSPACE/dist/anilist-sync-$GITHUB_REF_NAME.zip"
+          --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/anilist-sync-$GITHUB_REF_NAME.zip"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "$GITHUB_REF_NAME" --generate-notes
+      - name: Publish the manifest
+        run: |
+          jq '.overview = "Marks watched anime on AniList, using only Shoko'\''s own AniList episode links."' manifest.json > "$RUNNER_TEMP/manifest.json"
+          git checkout -- manifest.json
+          if git rev-parse --verify --quiet origin/metadata; then
+            git checkout -B metadata origin/metadata
+          else
+            git checkout --orphan metadata
+            git rm -rfq .
+          fi
+          cp "$RUNNER_TEMP/manifest.json" manifest.json
+          git add manifest.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish the manifest for $GITHUB_REF_NAME"
+          git push origin metadata

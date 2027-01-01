@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Version>0.1.0</Version>
+    <Authors>72656E616E</Authors>
+    <RepositoryUrl>https://github.com/72656E616E/shoko-anilist-sync</RepositoryUrl>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Plugin">
+    <PluginGenerateClass>true</PluginGenerateClass>
+    <PluginID>e25a612b-3412-4877-832b-a22f6aa21445</PluginID>
+    <PluginName>AniList Sync</PluginName>
+    <PluginNamespace>anilist-sync</PluginNamespace>
+    <PluginOverview>Marks watched anime on AniList, using only Shoko's own AniList episode links.</PluginOverview>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web/page.html" LogicalName="AnilistSync.page.html" />
+    <InternalsVisibleTo Include="Shoko.Plugin.AnilistSync.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The server provides these at runtime: a copy in the output would stop the plugin from loading. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Shoko.Abstractions" Version="$(ShokoAbstractionsVersion)" ExcludeAssets="runtime" PrivateAssets="All" />
+    <PackageReference Include="Shoko.BuildTools.Targets" Version="0.8.0" PrivateAssets="All" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>
