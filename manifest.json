@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ShokoAnime/ShokoServer/master/Shoko.BuildTools/manifest.schema.json",
+  "id": "e25a612b-3412-4877-832b-a22f6aa21445",
+  "name": "AniList Sync",
+  "overview": "Marks watched anime on AniList, using only Shoko's own AniList episode links.",
+  "namespace": "anilist-sync",
+  "authors": "72656E616E",
+  "repository_url": "https://github.com/72656E616E/shoko-anilist-sync",
+  "tags": [
+    "service-registration"
+  ],
+  "is_meta": false,
+  "releases": [
+    {
+      "version": "0.1.0",
+      "tag": "v0.1.0",
+      "released_at": "2027-01-01T14:52:01.8613556Z",
+      "channel": "Stable",
+      "is_meta": false,
+      "dependencies": [],
+      "archives": [
+        {
+          "runtime": "any",
+          "abstraction": "6.0.0",
+          "url": "https://github.com/72656E616E/shoko-anilist-sync/releases/download/v0.1.0/anilist-sync-v0.1.0.zip",
+          "checksum": "sha256:9576eb2f50ed69e5a2856a50c26bbe1fa74df5ba2c859689bc619ed7d4be66e2",
+          "packed_size": 65856,
+          "unpacked_size": 149984
+        }
+      ]
+    }
+  ]
+}
