@@ -12,6 +12,24 @@
   "is_meta": false,
   "releases": [
     {
+      "version": "0.2.1",
+      "tag": "v0.2.1",
+      "released_at": "2027-01-01T16:04:21.7134564Z",
+      "channel": "Stable",
+      "is_meta": false,
+      "dependencies": [],
+      "archives": [
+        {
+          "runtime": "any",
+          "abstraction": "6.0.0",
+          "url": "https://github.com/72656E616E/shoko-anilist-sync/releases/download/v0.2.1/anilist-sync-v0.2.1.zip",
+          "checksum": "sha256:2d21b7ce37689985df8f2b736293b0abf47e5cc9c03a22b3cfec186929afdc8e",
+          "packed_size": 74153,
+          "unpacked_size": 172231
+        }
+      ]
+    },
+    {
       "version": "0.2.0",
       "tag": "v0.2.0",
       "released_at": "2027-01-01T15:46:40.0269246Z",
