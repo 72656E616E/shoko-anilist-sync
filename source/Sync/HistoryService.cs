@@ -32,9 +32,12 @@ public class HistoryService(
 
     public async Task<Preview> CreatePreview(IUser user, string accessToken, CancellationToken token)
     {
-        var watched = library.ReadHistory(user);
-        var targets = Planner.Targets(watched.Linked);
-        var preview = new Preview(Guid.NewGuid(), await sync.Plan(accessToken, targets, token), watched.Unlinked);
+        var current = settings.Load();
+        var episodes = library.ReadAll(user);
+        var targets = Planner.Targets(episodes.Linked, current.PlanUnstarted);
+        if (!current.SendScores)
+            targets = [.. targets.Select(t => t with { Score = null }).Where(t => t.Progress > 0 || t.Plan)];
+        var preview = new Preview(Guid.NewGuid(), await sync.Plan(accessToken, targets, token), episodes.Unlinked);
         lock (_lock)
             _last = (preview, targets, user.LocalID);
         return preview;

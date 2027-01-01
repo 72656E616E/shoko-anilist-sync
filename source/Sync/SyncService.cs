@@ -53,14 +53,13 @@ public class SyncService(IAniListClient client, ILogger<SyncService> logger)
 
         if (dryRun)
         {
-            logger.LogInformation("[dry run] Would set AniList {Id} ({Title}) from {From} to {Progress}, status {Status}.",
-                item.AniListId, item.Title, item.CurrentProgress, item.NewProgress, item.NewStatus);
+            logger.LogInformation("[dry run] Would change AniList {Id} ({Title}): {Change}.", item.AniListId, item.Title, item.Change);
             return new(item, "dry run");
         }
 
         try
         {
-            await client.SaveProgress(accessToken, item.AniListId, item.NewProgress!.Value, item.NewStatus!, token);
+            await client.Save(accessToken, item, token);
         }
         catch (Exception exception) when (exception is AniListException or HttpRequestException)
         {
@@ -68,8 +67,7 @@ public class SyncService(IAniListClient client, ILogger<SyncService> logger)
             return new(item, "failed", exception.Message);
         }
 
-        logger.LogInformation("Sent: AniList {Id} ({Title}) from {From} to {Progress}, status {Status}.",
-            item.AniListId, item.Title, item.CurrentProgress, item.NewProgress, item.NewStatus);
+        logger.LogInformation("Sent: AniList {Id} ({Title}): {Change}.", item.AniListId, item.Title, item.Change);
         return new(item, "sent");
     }
 }

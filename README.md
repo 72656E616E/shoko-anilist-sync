@@ -41,12 +41,15 @@ Press **Preview past watches** to see every entry before anything is sent: the c
 
 - Each Shoko episode updates the AniList entry it is linked to, with that entry's episode number. One AniDB anime can be linked to several entries: One Piece episodes go to `21`, and its special 23 goes to `21485`, episode 1.
 - Progress is the highest linked episode you watched. It never goes down.
-- Entries that are completed, dropped or being rewatched are not changed.
+- Status and progress of entries that are completed, dropped or being rewatched are not changed.
 - Other entries become **watching**, or **completed** when the progress reaches the entry's number of episodes.
-- Scores, dates and notes are not touched.
+- **Dates:** the start date is the first watch and the end date the last one, for the episodes of that entry. They are only filled in when AniList has none. Shoko keeps only the last time each episode was watched, and episodes marked in bulk have the day they were marked.
+- **Planning:** the history sync adds anime that has files in your library, has an AniList link, is not started and is not on your list. This can be turned off.
+- **Scores:** your Shoko rating (1 to 10) becomes the AniList score, and wins over a different score there, also on completed and dropped entries. The series rating goes to the entries of the normal episodes. An entry that only specials link to takes the rating of those episodes. Removing a rating in Shoko does not remove the score. This can be turned off.
+- Notes are not touched. Sending the same thing again changes nothing.
 - There is no undo.
 
-**Live sync** sends a new watch about ten seconds later, together with others that arrive at the same time. A watch imported from AniDB's MyList is not sent: use the history sync, which has a preview. A watch that could not be sent, for example while offline, is not retried: the history sync covers it too.
+**Live sync** sends a new watch about ten seconds later, together with others that arrive at the same time. A new rating is sent the same way. A watch or rating imported from AniDB's MyList is not sent: use the history sync, which has a preview. A watch that could not be sent, for example while offline, is not retried: the history sync covers it too.
 
 ## Secrets
 

@@ -47,7 +47,9 @@
   <fieldset>
     <legend>3. Options</legend>
     <p><label><input type="checkbox" id="dryRun"> Dry run: only log what would be sent</label></p>
-    <p><label><input type="checkbox" id="liveSync"> Live sync: send new watches</label></p>
+    <p><label><input type="checkbox" id="liveSync"> Live sync: send new watches and ratings</label></p>
+    <p><label><input type="checkbox" id="planUnstarted"> Add anime in the library that you have not started as planning</label></p>
+    <p><label><input type="checkbox" id="sendScores"> Send your Shoko ratings as scores</label></p>
   </fieldset>
 
   <fieldset>
@@ -114,6 +116,8 @@ function show(data) {
   $("clientSecret").placeholder = data.hasClientSecret ? "saved (leave empty to keep it)" : "";
   $("dryRun").checked = data.dryRun;
   $("liveSync").checked = data.liveSync;
+  $("planUnstarted").checked = data.planUnstarted;
+  $("sendScores").checked = data.sendScores;
   $("account").textContent = data.connected
     ? "Connected as " + data.aniListUserName + ". Watches of the Shoko user " + data.shokoUserName + " are sent."
     : "Not connected.";
@@ -140,7 +144,14 @@ function details(summary, lines) {
 
 function change(item) {
   const before = (item.currentStatus || "not on the list") + ", " + item.currentProgress;
-  return item.action === "update" ? before + " → " + item.newStatus + ", " + item.newProgress : before + " — " + item.reason;
+  if (item.action !== "update") return before + " — " + item.reason;
+  const parts = [];
+  if (item.newStatus) parts.push(item.newStatus);
+  if (item.newProgress !== null) parts.push("progress " + item.newProgress);
+  if (item.newScore !== null) parts.push("score " + item.newScore);
+  if (item.startDate) parts.push("start " + item.startDate);
+  if (item.endDate) parts.push("end " + item.endDate);
+  return before + " → " + parts.join(", ");
 }
 
 function showPreview() {
@@ -183,8 +194,21 @@ async function follow() {
 }
 
 const saveOptions = async () => {
-  show(await api("settings", { dryRun: $("dryRun").checked, liveSync: $("liveSync").checked }));
+  show(await api("settings", {
+    dryRun: $("dryRun").checked,
+    liveSync: $("liveSync").checked,
+    planUnstarted: $("planUnstarted").checked,
+    sendScores: $("sendScores").checked,
+  }));
   if (preview) showPreview();
+};
+
+// These change what a preview contains, so the old one goes.
+const saveContent = async () => {
+  preview = null;
+  $("items").replaceChildren();
+  $("send").hidden = true;
+  await saveOptions();
 };
 
 $("redirect").textContent = location.origin + "/plugin/anilist-sync/oauth/callback";
@@ -201,6 +225,8 @@ $("connect").onclick = run(async () => { location.href = (await api("connect", {
 $("disconnect").onclick = run(async () => { show(await api("disconnect", {})); });
 $("dryRun").onchange = run(saveOptions);
 $("liveSync").onchange = run(saveOptions);
+$("planUnstarted").onchange = run(saveContent);
+$("sendScores").onchange = run(saveContent);
 $("preview").onclick = run(async () => {
   $("preview").disabled = true;
   say("Reading Shoko and AniList. This can take a while.");

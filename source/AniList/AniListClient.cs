@@ -15,7 +15,7 @@ public interface IAniListClient
     Task<AniListToken> ExchangeCode(string clientId, string clientSecret, string redirectUri, string code, CancellationToken token);
     Task<string> GetViewerName(string accessToken, CancellationToken token);
     Task<IReadOnlyList<AniListEntry>> GetEntries(string accessToken, IReadOnlyList<int> ids, CancellationToken token);
-    Task SaveProgress(string accessToken, int id, int progress, string status, CancellationToken token);
+    Task Save(string accessToken, PlanItem item, CancellationToken token);
 }
 
 /// <summary>The few AniList calls the plugin needs. It never writes a token or a secret to a message.</summary>
@@ -62,7 +62,10 @@ public class AniListClient(IHttpClientFactory httpClientFactory) : IAniListClien
         const string query = """
             query ($ids: [Int]) {
               Page(perPage: 50) {
-                media(id_in: $ids, type: ANIME) { id title { romaji } episodes mediaListEntry { status progress } }
+                media(id_in: $ids, type: ANIME) {
+                  id title { romaji } episodes
+                  mediaListEntry { status progress score(format: POINT_100) startedAt { year } completedAt { year } }
+                }
               }
             }
             """;
@@ -76,14 +79,32 @@ public class AniListClient(IHttpClientFactory httpClientFactory) : IAniListClien
         return entries;
     }
 
-    public async Task SaveProgress(string accessToken, int id, int progress, string status, CancellationToken token)
+    public async Task Save(string accessToken, PlanItem item, CancellationToken token)
     {
         const string mutation = """
-            mutation ($id: Int, $progress: Int, $status: MediaListStatus) {
-              SaveMediaListEntry(mediaId: $id, progress: $progress, status: $status) { id }
+            mutation ($id: Int, $status: MediaListStatus, $progress: Int, $score: Int, $start: FuzzyDateInput, $end: FuzzyDateInput) {
+              SaveMediaListEntry(mediaId: $id, status: $status, progress: $progress, scoreRaw: $score,
+                                 startedAt: $start, completedAt: $end) { id }
             }
             """;
-        await Query(accessToken, mutation, new { id, progress, status }, token);
+        await Query(accessToken, mutation, Variables(item), token);
+    }
+
+    // A variable that is left out leaves the field alone. A null one would clear it.
+    internal static Dictionary<string, object> Variables(PlanItem item)
+    {
+        var variables = new Dictionary<string, object> { ["id"] = item.AniListId };
+        if (item.NewStatus is { } status)
+            variables["status"] = status;
+        if (item.NewProgress is { } progress)
+            variables["progress"] = progress;
+        if (item.NewScore is { } score)
+            variables["score"] = score;
+        if (item.StartDate is { } start)
+            variables["start"] = new { year = start.Year, month = start.Month, day = start.Day };
+        if (item.EndDate is { } end)
+            variables["end"] = new { year = end.Year, month = end.Month, day = end.Day };
+        return variables;
     }
 
     internal static AniListEntry ReadEntry(JsonElement media)
@@ -92,9 +113,16 @@ public class AniListClient(IHttpClientFactory httpClientFactory) : IAniListClien
         var title = media.GetProperty("title").GetProperty("romaji").GetString() ?? $"AniList {id}";
         var episodes = media.GetProperty("episodes") is { ValueKind: JsonValueKind.Number } count ? count.GetInt32() : (int?)null;
         var list = media.GetProperty("mediaListEntry");
-        return list.ValueKind == JsonValueKind.Object
-            ? new(id, title, episodes, list.GetProperty("status").GetString(), list.GetProperty("progress").GetInt32())
-            : new(id, title, episodes, null, 0);
+        if (list.ValueKind != JsonValueKind.Object)
+            return new(id, title, episodes, null, 0);
+
+        static bool Dated(JsonElement entry, string name)
+            => entry.TryGetProperty(name, out var date) && date.ValueKind == JsonValueKind.Object
+                && date.GetProperty("year").ValueKind == JsonValueKind.Number;
+
+        var score = list.TryGetProperty("score", out var value) && value.ValueKind == JsonValueKind.Number ? (int)value.GetDouble() : 0;
+        return new(id, title, episodes, list.GetProperty("status").GetString(), list.GetProperty("progress").GetInt32(),
+            score, Dated(list, "startedAt"), Dated(list, "completedAt"));
     }
 
     private async Task<JsonElement> Query(string accessToken, string query, object variables, CancellationToken token)

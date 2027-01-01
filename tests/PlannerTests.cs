@@ -67,6 +67,85 @@ public class PlannerTests
         => Assert.Equal(PlanItem.Skip, Planner.Decide(Target(1), null).Action);
 }
 
+public class DateScoreAndPlanningTests
+{
+    private static readonly DateOnly _first = new(2026, 10, 19);
+    private static readonly DateOnly _last = new(2026, 12, 19);
+
+    private static LinkedEpisode Episode(int number, int entry = 21, bool watched = true, DateOnly? on = null,
+        bool regular = true, bool file = true, double? series = null, double? episode = null)
+        => new(number, $"E{number}", entry, number, watched, on, regular, file, series, episode);
+
+    [Fact]
+    public void DatesAreTheFirstAndLastWatch()
+    {
+        var target = Assert.Single(Planner.Targets([Episode(1, on: _first), Episode(2, on: _last)]));
+        var item = Planner.Decide(target, new(21, "t", 2, null, 0));
+
+        Assert.Equal((_first, _last), (item.StartDate, item.EndDate));
+    }
+
+    [Fact]
+    public void DatesAreNeverReplacedAndAnOpenEntryHasNoEnd()
+    {
+        var target = new Target(21, 2, [], _first, _last);
+
+        Assert.Null(Planner.Decide(target, new(21, "t", 12, "CURRENT", 1, HasStartDate: true)).StartDate);
+        Assert.Null(Planner.Decide(target, new(21, "t", 12, "CURRENT", 1)).EndDate);
+    }
+
+    [Fact]
+    public void AnUnstartedAnimeWithFilesIsPlanned()
+    {
+        var target = Assert.Single(Planner.Targets([Episode(1, watched: false)], planUnstarted: true));
+        var item = Planner.Decide(target, new(21, "t", 12, null, 0));
+
+        Assert.Equal(("PLANNING", null), (item.NewStatus, item.NewProgress));
+        Assert.Equal(PlanItem.Skip, Planner.Decide(target, new(21, "t", 12, "PAUSED", 0)).Action);
+    }
+
+    [Fact]
+    public void NothingIsPlannedWithoutFilesOrWhenTurnedOff()
+    {
+        Assert.Empty(Planner.Targets([Episode(1, watched: false, file: false)], planUnstarted: true));
+        Assert.Empty(Planner.Targets([Episode(1, watched: false)]));
+    }
+
+    [Fact]
+    public void TheSeriesRatingStaysOnTheNormalEpisodesEntry()
+    {
+        var targets = Planner.Targets(
+        [
+            Episode(1, series: 8.5),
+            Episode(1, entry: 182469, regular: false, series: 8.5),
+            Episode(1, entry: 21485, regular: false, series: 8.5, episode: 6),
+        ]);
+
+        Assert.Equal([(21, 85), (21485, 60), (182469, null)], targets.Select(t => (t.AniListId, t.Score)));
+    }
+
+    [Fact]
+    public void AScoreReachesACompletedEntryAndChangesNothingElse()
+    {
+        var item = Planner.Decide(new(21, 12, [], _first, _last, 90), new(21, "t", 12, "COMPLETED", 12, 70));
+
+        Assert.Equal((90, null, null, null), (item.NewScore, item.NewStatus, item.NewProgress, item.EndDate));
+        Assert.Equal(["id", "score"], AniListClient.Variables(item).Keys);
+    }
+
+    [Fact]
+    public void AScoreAloneNeverAddsAnEntry()
+        => Assert.Equal(PlanItem.Skip, Planner.Decide(new(21, 0, [], Score: 90), new(21, "t", 12, null, 0)).Action);
+
+    [Fact]
+    public void ReadsScoreAndDates()
+    {
+        using var json = JsonDocument.Parse("""{"id":21,"title":{"romaji":"t"},"episodes":12,"mediaListEntry":{"status":"CURRENT","progress":3,"score":85,"startedAt":{"year":2026},"completedAt":{"year":null}}}""");
+
+        Assert.Equal(new AniListEntry(21, "t", 12, "CURRENT", 3, 85, true, false), AniListClient.ReadEntry(json.RootElement));
+    }
+}
+
 public class LinkResolverTests
 {
     [Fact]

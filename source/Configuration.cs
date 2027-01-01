@@ -22,6 +22,14 @@ public class PluginSettings : IPluginConfiguration
     [Display(Name = "Live sync", Description = "Send new watches as they happen.")]
     [DefaultValue(true)]
     public bool LiveSync { get; set; } = true;
+
+    [Display(Name = "Add unstarted as planning", Description = "The history sync adds anime in your library that you have not started.")]
+    [DefaultValue(true)]
+    public bool PlanUnstarted { get; set; } = true;
+
+    [Display(Name = "Send scores", Description = "Send your Shoko ratings. The Shoko rating wins over the AniList score.")]
+    [DefaultValue(true)]
+    public bool SendScores { get; set; } = true;
 }
 
 /// <summary>The AniList account connected on the plugin's page. Written by the plugin.</summary>
