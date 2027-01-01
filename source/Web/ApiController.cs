@@ -70,9 +70,9 @@ public class AnilistSyncApiController(
     {
         var current = settings.Load();
         if (current.ClientId.Length == 0 || current.ClientSecret.Length == 0)
-            return Problem("Save the client ID and client secret first.");
+            return Fail("Save the client ID and client secret first.");
         if (!Uri.TryCreate(request.Origin, UriKind.Absolute, out var origin) || origin.Scheme is not ("http" or "https"))
-            return Problem("The page address is not valid.");
+            return Fail("The page address is not valid.");
         if (CurrentUser() is not { } user)
             return Unauthorized();
 
@@ -95,7 +95,7 @@ public class AnilistSyncApiController(
     {
         var account = connection.Load();
         if (!account.IsConnected || users.GetUserByID(account.ShokoUserId) is not { } user)
-            return Problem("Connect AniList first.");
+            return Fail("Connect AniList first.");
 
         try
         {
@@ -103,7 +103,7 @@ public class AnilistSyncApiController(
         }
         catch (Exception exception) when (exception is AniListException or HttpRequestException or InvalidOperationException)
         {
-            return Problem(exception.Message);
+            return Fail(exception.Message);
         }
     }
 
@@ -112,7 +112,7 @@ public class AnilistSyncApiController(
     {
         var account = connection.Load();
         if (!account.IsConnected || !history.Send(request.PreviewId, account.ShokoUserId, account.AccessToken))
-            return Problem("That preview is no longer current, or a send is still running. Make a new preview.");
+            return Fail("That preview is no longer current, or a send is still running. Make a new preview.");
         return Reply(history.Job);
     }
 
@@ -123,7 +123,7 @@ public class AnilistSyncApiController(
 
     private ContentResult Reply(object? value) => Content(JsonSerializer.Serialize(value, _json), "application/json");
 
-    private new ContentResult Problem(string message)
+    private ContentResult Fail(string message)
     {
         var result = Reply(new { Error = message });
         result.StatusCode = 400;
