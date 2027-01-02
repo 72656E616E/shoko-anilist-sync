@@ -23,9 +23,13 @@ public class PluginSettings : IPluginConfiguration
     [DefaultValue(true)]
     public bool LiveSync { get; set; } = true;
 
-    [Display(Name = "Sync every hour", Description = "Run the history sync every hour, without a preview.")]
+    [Display(Name = "Background sync", Description = "Run the history sync on a schedule, without a preview.")]
     [DefaultValue(false)]
     public bool AutoSync { get; set; }
+
+    [Display(Name = "Background sync interval", Description = "In minutes: 10, 60 (hour), 1440 (day) or 10080 (week).")]
+    [DefaultValue(60)]
+    public int AutoSyncMinutes { get; set; } = 60;
 
     [Display(Name = "Add unstarted as planning", Description = "The history sync adds anime in your library that you have not started.")]
     [DefaultValue(true)]
@@ -49,6 +53,9 @@ public class ConnectionSettings : IConfiguration
 
     /// <summary>The Shoko user whose watches are sent: the one who connected.</summary>
     public int ShokoUserId { get; set; }
+
+    /// <summary>When the last background sync finished, in UTC. Kept so that restarts do not reset the schedule.</summary>
+    public DateTime? LastAutoSync { get; set; }
 
     internal bool IsConnected => AccessToken.Length > 0 && (ExpiresAt is null || ExpiresAt > DateTime.UtcNow);
 }

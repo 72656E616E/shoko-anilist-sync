@@ -48,7 +48,14 @@
     <legend>3. Options</legend>
     <p><label><input type="checkbox" id="dryRun"> Dry run: only log what would be sent</label></p>
     <p><label><input type="checkbox" id="liveSync"> Live sync: send new watches and ratings</label></p>
-    <p><label><input type="checkbox" id="autoSync"> Sync the whole history every hour, without a preview</label></p>
+    <p><label>Sync the whole history in the background, without a preview:
+      <select id="autoSync">
+        <option value="0">Off</option>
+        <option value="10">Every 10 minutes</option>
+        <option value="60">Every hour</option>
+        <option value="1440">Once a day</option>
+        <option value="10080">Once a week</option>
+      </select></label></p>
     <p><label><input type="checkbox" id="planUnstarted"> Add anime in the library that you have not started as planning</label></p>
     <p><label><input type="checkbox" id="sendScores"> Send your Shoko ratings as scores</label></p>
   </fieldset>
@@ -118,7 +125,7 @@ function show(data) {
   $("clientSecret").placeholder = data.hasClientSecret ? "saved (leave empty to keep it)" : "";
   $("dryRun").checked = data.dryRun;
   $("liveSync").checked = data.liveSync;
-  $("autoSync").checked = data.autoSync;
+  $("autoSync").value = data.autoSync ? String(data.autoSyncMinutes) : "0";
   $("planUnstarted").checked = data.planUnstarted;
   $("sendScores").checked = data.sendScores;
   $("account").textContent = data.connected
@@ -201,7 +208,8 @@ const saveOptions = async () => {
   show(await api("settings", {
     dryRun: $("dryRun").checked,
     liveSync: $("liveSync").checked,
-    autoSync: $("autoSync").checked,
+    autoSync: $("autoSync").value !== "0",
+    autoSyncMinutes: Number($("autoSync").value) || null,
     planUnstarted: $("planUnstarted").checked,
     sendScores: $("sendScores").checked,
   }));

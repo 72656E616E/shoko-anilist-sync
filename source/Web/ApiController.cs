@@ -9,7 +9,7 @@ using Shoko.Plugin.AnilistSync.Sync;
 
 namespace Shoko.Plugin.AnilistSync.Web;
 
-public sealed record SettingsRequest(string? ClientId, string? ClientSecret, bool? DryRun, bool? LiveSync, bool? PlanUnstarted, bool? SendScores, bool? AutoSync);
+public sealed record SettingsRequest(string? ClientId, string? ClientSecret, bool? DryRun, bool? LiveSync, bool? PlanUnstarted, bool? SendScores, bool? AutoSync, int? AutoSyncMinutes);
 
 public sealed record ConnectRequest(string? Origin);
 
@@ -43,6 +43,7 @@ public class AnilistSyncApiController(
             current.DryRun,
             current.LiveSync,
             current.AutoSync,
+            current.AutoSyncMinutes,
             current.PlanUnstarted,
             current.SendScores,
             Connected = account.IsConnected,
@@ -65,6 +66,8 @@ public class AnilistSyncApiController(
         copy.DryRun = request.DryRun ?? copy.DryRun;
         copy.LiveSync = request.LiveSync ?? copy.LiveSync;
         copy.AutoSync = request.AutoSync ?? copy.AutoSync;
+        if (request.AutoSyncMinutes is { } minutes && AutoSyncService.Intervals.Contains(minutes))
+            copy.AutoSyncMinutes = minutes;
         copy.PlanUnstarted = request.PlanUnstarted ?? copy.PlanUnstarted;
         copy.SendScores = request.SendScores ?? copy.SendScores;
         settings.Save(copy);

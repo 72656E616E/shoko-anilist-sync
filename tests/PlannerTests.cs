@@ -146,6 +146,25 @@ public class DateScoreAndPlanningTests
     }
 }
 
+public class AutoSyncTests
+{
+    private static readonly DateTime _now = new(2027, 1, 2, 12, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData(null, null, 10080, true)]
+    [InlineData(9, null, 10, false)]
+    [InlineData(10, null, 10, true)]
+    [InlineData(1439, null, 1440, false)]
+    [InlineData(20000, 5, 10080, false)]
+    [InlineData(59, null, 7, false)]
+    public void RunsWhenTheIntervalHasPassed(int? sinceRun, int? sinceAttempt, int minutes, bool due)
+    {
+        static DateTime? Ago(int? m) => m is { } value ? _now.AddMinutes(-value) : null;
+
+        Assert.Equal(due, AutoSyncService.IsDue(_now, Ago(sinceRun), Ago(sinceAttempt), minutes));
+    }
+}
+
 public class LinkResolverTests
 {
     [Fact]
