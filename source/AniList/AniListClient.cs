@@ -28,8 +28,9 @@ public class AniListClient(IHttpClientFactory httpClientFactory) : IAniListClien
     private const int PageSize = 50;
     private const int Attempts = 4;
 
-    // AniList allows as few as 30 requests a minute.
-    private static readonly TimeSpan _minimumGap = TimeSpan.FromSeconds(2.1);
+    // AniList allows as few as 30 requests a minute, shared with everything else on this
+    // address, Shoko's own AniList plugin included. Use at most half of it.
+    private static readonly TimeSpan _minimumGap = TimeSpan.FromSeconds(4);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private DateTime _next = DateTime.MinValue;
 
