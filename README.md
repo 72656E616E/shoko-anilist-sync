@@ -49,6 +49,8 @@ Press **Preview past watches** to see every entry before anything is sent: the c
 - Notes are not touched. Sending the same thing again changes nothing.
 - There is no undo.
 
+**Hourly sync** (off by default) runs the history sync every hour, without a preview, first five minutes after Shoko starts. It finds what live sync does not see, such as new AniList links. The rules above apply, and so does dry run. An entry you delete on AniList is added again, and a score you change there goes back to your Shoko rating.
+
 **Live sync** sends a new watch about ten seconds later, together with others that arrive at the same time. A new rating is sent the same way. A watch or rating imported from AniDB's MyList is not sent: use the history sync, which has a preview. A watch that could not be sent, for example while offline, is not retried: the history sync covers it too.
 
 ## Secrets

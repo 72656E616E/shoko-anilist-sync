@@ -32,15 +32,34 @@ public class HistoryService(
 
     public async Task<Preview> CreatePreview(IUser user, string accessToken, CancellationToken token)
     {
+        var (episodes, targets) = Read(user);
+        var preview = new Preview(Guid.NewGuid(), await sync.Plan(accessToken, targets, token), episodes.Unlinked);
+        lock (_lock)
+            _last = (preview, targets, user.LocalID);
+        return preview;
+    }
+
+    /// <summary>The history sync without a preview. It leaves the page's preview usable.</summary>
+    public async Task RunAutomatic(IUser user, string accessToken, CancellationToken token)
+    {
+        var (_, targets) = Read(user);
+        var ids = (await sync.Plan(accessToken, targets, token))
+            .Where(i => i.Action == PlanItem.Update)
+            .Select(i => i.AniListId)
+            .ToHashSet();
+        logger.LogInformation("Automatic sync: {Count} AniList entries to change.", ids.Count);
+        if (ids.Count > 0)
+            await sync.Apply(accessToken, [.. targets.Where(t => ids.Contains(t.AniListId))], () => settings.Load().DryRun, null, token);
+    }
+
+    private (LibraryEpisodes Episodes, IReadOnlyList<Target> Targets) Read(IUser user)
+    {
         var current = settings.Load();
         var episodes = library.ReadAll(user);
         var targets = Planner.Targets(episodes.Linked, current.PlanUnstarted);
         if (!current.SendScores)
             targets = [.. targets.Select(t => t with { Score = null }).Where(t => t.Progress > 0 || t.Plan)];
-        var preview = new Preview(Guid.NewGuid(), await sync.Plan(accessToken, targets, token), episodes.Unlinked);
-        lock (_lock)
-            _last = (preview, targets, user.LocalID);
-        return preview;
+        return (episodes, targets);
     }
 
     /// <returns>False when the preview is not the latest one of this user, or a send is running.</returns>

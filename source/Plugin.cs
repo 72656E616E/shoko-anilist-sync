@@ -29,5 +29,6 @@ public partial class Plugin : IPlugin<PluginSettings>, IPluginServiceRegistratio
         serviceCollection.AddSingleton<HistoryService>();
         serviceCollection.AddSingleton<OAuthStates>();
         serviceCollection.AddHostedService<LiveSyncService>();
+        serviceCollection.AddHostedService<AutoSyncService>();
     }
 }

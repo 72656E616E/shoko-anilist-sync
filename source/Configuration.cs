@@ -23,6 +23,10 @@ public class PluginSettings : IPluginConfiguration
     [DefaultValue(true)]
     public bool LiveSync { get; set; } = true;
 
+    [Display(Name = "Sync every hour", Description = "Run the history sync every hour, without a preview.")]
+    [DefaultValue(false)]
+    public bool AutoSync { get; set; }
+
     [Display(Name = "Add unstarted as planning", Description = "The history sync adds anime in your library that you have not started.")]
     [DefaultValue(true)]
     public bool PlanUnstarted { get; set; } = true;
